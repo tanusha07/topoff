@@ -18,7 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,16 +53,33 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun HomeScreen(fillUps: List<FillUp>) {
+fun HomeScreen(
+    fillUps: List<FillUp>,
+    onAddClick: () -> Unit = {},
+    onLoadSample: () -> Unit = {}
+) {
     val insights = remember(fillUps) { InsightsCalculator.from(fillUps) }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                containerColor = Amber,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) { Icon(Icons.Default.Add, contentDescription = "Add fill-up") }
+        }
+    ) { padding ->
+        if (fillUps.isEmpty()) {
+            EmptyState(modifier = Modifier.padding(padding), onLoadSample = onLoadSample)
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp
+                start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -74,6 +96,35 @@ fun HomeScreen(fillUps: List<FillUp>) {
             }
             items(fillUps.sortedByDescending { it.date }) { FillUpRow(it) }
         }
+    }
+}
+
+@Composable
+private fun EmptyState(modifier: Modifier = Modifier, onLoadSample: () -> Unit) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("⛽", fontSize = 56.sp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "No fill-ups yet",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Tap + after your next trip to the pump. TopOff needs two fill-ups to start measuring cost per mile.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onLoadSample) { Text("Load sample data") }
     }
 }
 
