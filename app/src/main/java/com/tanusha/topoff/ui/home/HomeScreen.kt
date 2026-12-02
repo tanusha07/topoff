@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,22 +21,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,8 +56,11 @@ import com.tanusha.topoff.data.SampleData
 import com.tanusha.topoff.model.FillUp
 import com.tanusha.topoff.model.Insights
 import com.tanusha.topoff.model.InsightsCalculator
+import com.tanusha.topoff.ui.components.BarChart
 import com.tanusha.topoff.ui.components.FuelGauge
+import com.tanusha.topoff.ui.components.LineChart
 import com.tanusha.topoff.ui.theme.Amber
+import com.tanusha.topoff.ui.theme.Coral
 import com.tanusha.topoff.ui.theme.Mint
 import com.tanusha.topoff.ui.theme.TopoffTheme
 import java.time.format.DateTimeFormatter
@@ -56,7 +70,8 @@ import java.util.Locale
 fun HomeScreen(
     fillUps: List<FillUp>,
     onAddClick: () -> Unit = {},
-    onLoadSample: () -> Unit = {}
+    onLoadSample: () -> Unit = {},
+    onDelete: (FillUp) -> Unit = {}
 ) {
     val insights = remember(fillUps) { InsightsCalculator.from(fillUps) }
 
@@ -78,25 +93,39 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp
-            ),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { Header() }
             item { CostPerMileCard(insights) }
-            item { StatsRow(insights) }
+            item { StatsGrid(insights) }
+            item { SpendingCard(insights) }
+            if (insights.mpgTrend.size >= 2) item { MpgTrendCard(insights) }
+            item { SectionTitle("Recent fill-ups") }
+            items(fillUps.sortedByDescending { it.odometerMiles }, key = { it.id }) { fillUp ->
+                SwipeToDeleteRow(onDelete = { onDelete(fillUp) }) { FillUpRow(fillUp) }
+            }
             item {
                 Text(
-                    text = "Recent fill-ups",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    "Swipe a fill-up left to delete it",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
                 )
             }
-            items(fillUps.sortedByDescending { it.date }) { FillUpRow(it) }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground
+    )
 }
 
 @Composable
@@ -130,10 +159,7 @@ private fun EmptyState(modifier: Modifier = Modifier, onLoadSample: () -> Unit) 
 
 @Composable
 private fun Header() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "TopOff",
@@ -148,9 +174,7 @@ private fun Header() {
             )
         }
         Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(Amber, CircleShape),
+            modifier = Modifier.size(44.dp).background(Amber, CircleShape),
             contentAlignment = Alignment.Center
         ) { Text("⛽", fontSize = 22.sp) }
     }
@@ -158,27 +182,14 @@ private fun Header() {
 
 @Composable
 private fun CostPerMileCard(insights: Insights) {
-    // Count the number up from 0 the first time the card appears — a small "wow" moment.
     var targetCents by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(insights.costPerMile) { targetCents = (insights.costPerMile * 100).toFloat() }
-    val animatedCents by animateFloatAsState(
-        targetValue = targetCents,
-        animationSpec = tween(durationMillis = 1400),
-        label = "cents"
-    )
-
-    // Gauge level: 0¢ = empty, 30¢/mile or more = full (bad). Purely visual.
+    val animatedCents by animateFloatAsState(targetCents, tween(1400), label = "cents")
     val gaugeLevel = (insights.costPerMile / 0.30).toFloat().coerceIn(0.05f, 1f)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    SurfaceCard {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             FuelGauge(
@@ -195,7 +206,7 @@ private fun CostPerMileCard(insights: Insights) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "per mile",
+                        "per mile",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -203,11 +214,8 @@ private fun CostPerMileCard(insights: Insights) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = String.format(
-                    Locale.US,
-                    "%,d miles tracked · $%.0f spent",
-                    insights.totalMiles, insights.totalSpent
-                ),
+                text = if (insights.totalMiles == 0) "Add one more fill-up to start measuring"
+                else String.format(Locale.US, "%,d miles tracked · $%.0f spent", insights.totalMiles, insights.totalSpent),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -217,31 +225,26 @@ private fun CostPerMileCard(insights: Insights) {
 }
 
 @Composable
-private fun StatsRow(insights: Insights) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        StatTile(
-            modifier = Modifier.weight(1f),
-            emoji = "🚗",
-            value = String.format(Locale.US, "%.1f", insights.milesPerGallon),
-            label = "MPG"
-        )
-        StatTile(
-            modifier = Modifier.weight(1f),
-            emoji = "📅",
-            value = String.format(Locale.US, "$%.0f", insights.spentThisMonth),
-            label = "this month"
-        )
-        StatTile(
-            modifier = Modifier.weight(1f),
-            emoji = "🏷️",
-            value = insights.cheapestStation ?: "—",
-            label = insights.cheapestStationPrice?.let { String.format(Locale.US, "$%.2f/gal", it) }
-                ?: "cheapest",
-            valueColor = Mint
-        )
+private fun StatsGrid(insights: Insights) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(Modifier.weight(1f), "🚗", String.format(Locale.US, "%.1f", insights.milesPerGallon), "MPG")
+            StatTile(Modifier.weight(1f), "📅", String.format(Locale.US, "$%.0f", insights.spentThisMonth), "this month")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                Modifier.weight(1f), "🏷️",
+                insights.cheapestStation ?: "—",
+                insights.cheapestStationPrice?.let { String.format(Locale.US, "cheapest · $%.2f/gal", it) } ?: "cheapest station",
+                valueColor = Mint
+            )
+            StatTile(
+                Modifier.weight(1f), "🗓️",
+                insights.cheapestDay ?: "—",
+                insights.cheapestDayPrice?.let { String.format(Locale.US, "best day · $%.2f/gal", it) } ?: "best day to fill",
+                valueColor = Mint
+            )
+        }
     }
 }
 
@@ -251,77 +254,150 @@ private fun StatTile(
     emoji: String,
     value: String,
     label: String,
-    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    SurfaceCard(modifier = modifier, corner = 20.dp) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(emoji, fontSize = 18.sp)
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = valueColor,
-                maxLines = 1
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SpendingCard(insights: Insights) {
+    var monthly by rememberSaveable { mutableStateOf(true) }
+    val buckets = if (monthly) insights.monthlySpend else insights.weeklySpend
+    val total = buckets.sumOf { it.amount }
+
+    SurfaceCard {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Spending", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        String.format(Locale.US, "$%.0f in the last %s", total, if (monthly) "6 months" else "8 weeks"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                ToggleChip("Weekly", !monthly) { monthly = false }
+                Spacer(Modifier.width(6.dp))
+                ToggleChip("Monthly", monthly) { monthly = true }
+            }
+            Spacer(Modifier.height(16.dp))
+            BarChart(
+                buckets = buckets,
+                barColor = MaterialTheme.colorScheme.surfaceVariant,
+                highlightColor = Amber
             )
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = Amber,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        )
+    )
+}
+
+@Composable
+private fun MpgTrendCard(insights: Insights) {
+    val values = insights.mpgTrend.map { it.mpg }
+    val first = values.first()
+    val last = values.last()
+    val change = if (first > 0) (last - first) / first * 100 else 0.0
+    val verdict = when {
+        change <= -5 -> "Getting less efficient" to Coral
+        change >= 5 -> "Getting more efficient" to Mint
+        else -> "Holding steady" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    SurfaceCard {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text("Efficiency over time", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                String.format(Locale.US, "%s · %.1f → %.1f MPG", verdict.first, first, last),
+                style = MaterialTheme.typography.bodySmall,
+                color = verdict.second
+            )
+            Spacer(Modifier.height(12.dp))
+            LineChart(values = values, lineColor = Mint, dotColor = MaterialTheme.colorScheme.surface)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeToDeleteRow(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) { onDelete(); true } else false
+        }
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Coral, RoundedCornerShape(18.dp))
+                    .padding(end = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) { Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.White) }
+        }
+    ) { content() }
 }
 
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 
 @Composable
 private fun FillUpRow(fillUp: FillUp) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    SurfaceCard(corner = 18.dp) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
                 contentAlignment = Alignment.Center
             ) { Text("⛽", fontSize = 18.sp) }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
+                Text(fillUp.station, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    text = fillUp.station,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = String.format(
-                        Locale.US, "%s · %.1f gal @ $%.2f",
-                        fillUp.date.format(dateFormat), fillUp.gallons, fillUp.pricePerGallon
-                    ),
+                    String.format(Locale.US, "%s · %.1f gal @ $%.2f · %,d mi", fillUp.date.format(dateFormat), fillUp.gallons, fillUp.pricePerGallon, fillUp.odometerMiles),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                text = String.format(Locale.US, "$%.2f", fillUp.totalCost),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Text(String.format(Locale.US, "$%.2f", fillUp.totalCost), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
+}
+
+@Composable
+private fun SurfaceCard(
+    modifier: Modifier = Modifier,
+    corner: androidx.compose.ui.unit.Dp = 28.dp,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(corner),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) { content() }
 }
 
 @Preview(showBackground = true)

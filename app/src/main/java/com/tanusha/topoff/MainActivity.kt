@@ -38,7 +38,8 @@ private fun TopOffApp(viewModel: HomeViewModel = viewModel()) {
         Screen.Home -> HomeScreen(
             fillUps = fillUps,
             onAddClick = { screen = Screen.Add },
-            onLoadSample = { viewModel.loadSampleData() }
+            onLoadSample = { viewModel.loadSampleData() },
+            onDelete = { viewModel.delete(it) }
         )
         Screen.Add -> {
             BackHandler { screen = Screen.Home }
