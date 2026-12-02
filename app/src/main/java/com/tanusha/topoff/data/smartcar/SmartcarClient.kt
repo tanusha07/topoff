@@ -79,39 +79,66 @@ class SmartcarClient(private val tokens: TokenStore) {
         tokens.accessToken!!
     }
 
-    /** Reads everything we need from the first vehicle on the account. */
+    /**
+     * Reads everything we need from the user's first connected vehicle (Smartcar API v3).
+     * Docs: https://smartcar.com/docs/api-reference/list-connections and /list-signals
+     */
     suspend fun fetchStatus(): VehicleStatus = withContext(Dispatchers.IO) {
         val token = appToken()
         val userId = tokens.userId ?: error("Not connected")
-        val vehicleId = tokens.vehicleId ?: run {
-            val list = get("/vehicles", token, userId).getJSONArray("vehicles")
-            if (list.length() == 0) error("No vehicle on this Smartcar account")
-            list.getString(0).also { tokens.vehicleId = it }
+
+        // 1) Which vehicle? (the list defaults to live cars, so ask for our mode explicitly)
+        val connections = get(
+            "/connections?filter[userId]=${Uri.encode(userId)}&filter[vehicle.mode]=$MODE&page[size]=10",
+            token, userId
+        ).getJSONArray("data")
+        if (connections.length() == 0) error("No vehicle connected for this user")
+        val first = connections.getJSONObject(0)
+        val vehicleId = first.getJSONObject("relationships").getJSONObject("vehicle").getJSONObject("data").getString("id")
+        tokens.vehicleId = vehicleId
+        val attrs = first.getJSONObject("attributes").optJSONObject("vehicle")
+
+        // 2) All signals in one call.
+        val signals = get("/vehicles/$vehicleId/signals?page[size]=100", token, userId).getJSONArray("data")
+        val byCode = HashMap<String, JSONObject>()
+        for (i in 0 until signals.length()) {
+            val a = signals.getJSONObject(i).getJSONObject("attributes")
+            val body = a.optJSONObject("body") ?: continue
+            byCode[a.getString("code")] = body
         }
-        val info = get("/vehicles/$vehicleId", token, userId)
-        val fuel = get("/vehicles/$vehicleId/fuel", token, userId)
-        val odo = get("/vehicles/$vehicleId/odometer", token, userId)
-        val loc = runCatching { get("/vehicles/$vehicleId/location", token, userId) }.getOrNull()
+        val fuel = byCode["internalcombustionengine-fuellevel"]
+        val range = byCode["internalcombustionengine-range"]
+        val odo = byCode["odometer-traveleddistance"] ?: error("Vehicle did not report an odometer")
+        val loc = byCode["location-preciselocation"]
 
         VehicleStatus(
             vehicleId = vehicleId,
-            make = info.optString("make"),
-            model = info.optString("model"),
-            year = info.optInt("year"),
-            fuelPercent = (fuel.optDouble("percentRemaining", 0.0) * 100).toFloat(),
-            rangeMiles = fuel.optDouble("range").takeIf { !it.isNaN() },
-            odometerMiles = odo.getDouble("distance").toInt(),
+            make = attrs?.optString("make") ?: "",
+            model = attrs?.optString("model") ?: "",
+            year = attrs?.optInt("year") ?: 0,
+            fuelPercent = fuel?.optDouble("value", 0.0)?.toFloat() ?: 0f,
+            rangeMiles = range?.let { toMiles(it) },
+            odometerMiles = toMiles(odo).toInt(),
             latitude = loc?.optDouble("latitude"),
             longitude = loc?.optDouble("longitude")
         )
     }
 
+    /** Smartcar reports distances in km unless told otherwise; we show miles. */
+    private fun toMiles(body: JSONObject): Double {
+        val v = body.optDouble("value", 0.0)
+        return when (body.optString("unit").lowercase()) {
+            "mi", "mile", "miles" -> v
+            else -> v * 0.621371
+        }
+    }
+
     private fun get(path: String, token: String, userId: String): JSONObject {
-        val conn = (URL("https://api.smartcar.com/v2.0$path").openConnection() as HttpURLConnection).apply {
+        val conn = (URL("https://vehicle.api.smartcar.com/v3$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Authorization", "Bearer $token")
-            setRequestProperty("sc-user-id", userId)           // which connected user's cars
-            setRequestProperty("SC-Unit-System", "imperial")   // miles, not km
+            setRequestProperty("sc-user-id", userId)   // which connected user's cars
+            setRequestProperty("Accept", "application/json")
         }
         return readJson(conn)
     }
