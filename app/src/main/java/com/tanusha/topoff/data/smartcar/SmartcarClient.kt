@@ -1,7 +1,6 @@
 package com.tanusha.topoff.data.smartcar
 
 import android.net.Uri
-import android.util.Base64
 import com.tanusha.topoff.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,7 +44,7 @@ class SmartcarClient(private val tokens: TokenStore) {
         /** The web page where the user logs in to their car brand and approves TopOff. */
         fun connectUrl(state: String): Uri = Uri.parse("https://connect.smartcar.com/oauth/authorize")
             .buildUpon()
-            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("response_type", "none")   // 2026 model: Connect returns user_id, not a code
             .appendQueryParameter("application_id", APPLICATION_ID)
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
             .appendQueryParameter("scope", SCOPE)
@@ -54,50 +53,45 @@ class SmartcarClient(private val tokens: TokenStore) {
             .build()
     }
 
-    /** Step 2 of login: swap the one-time code Smartcar gave us for tokens we can keep. */
-    suspend fun exchangeCode(code: String) = withContext(Dispatchers.IO) {
-        val body = "grant_type=authorization_code&code=${Uri.encode(code)}&redirect_uri=${Uri.encode(REDIRECT_URI)}"
-        val json = postToken(body)
-        saveTokens(json)
+    /** Step 2 of login: remember who connected. Tokens are application-level now (see appToken). */
+    fun completeConnect(userId: String) {
+        tokens.userId = userId
+        tokens.vehicleId = null
     }
 
-    private suspend fun refreshIfNeeded() = withContext(Dispatchers.IO) {
-        if (System.currentTimeMillis() < tokens.expiresAtMillis - 60_000 && tokens.accessToken != null) return@withContext
-        val refresh = tokens.refreshToken ?: error("Not connected")
-        val json = postToken("grant_type=refresh_token&refresh_token=${Uri.encode(refresh)}")
-        saveTokens(json)
-    }
-
-    private fun saveTokens(json: JSONObject) {
-        tokens.accessToken = json.getString("access_token")
-        tokens.refreshToken = json.getString("refresh_token")
-        tokens.expiresAtMillis = System.currentTimeMillis() + json.getLong("expires_in") * 1000
-    }
-
-    private fun postToken(body: String): JSONObject {
-        val conn = (URL("https://auth.smartcar.com/oauth/token").openConnection() as HttpURLConnection).apply {
+    /**
+     * Application access token (OAuth 2.0 client credentials). Valid 1 hour, no refresh token.
+     * Docs: https://smartcar.com/docs/api-reference/authorization/request-access-token
+     */
+    private suspend fun appToken(): String = withContext(Dispatchers.IO) {
+        val cached = tokens.accessToken
+        if (cached != null && System.currentTimeMillis() < tokens.expiresAtMillis - 60_000) return@withContext cached
+        val conn = (URL("https://iam.smartcar.com/oauth2/token").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
-            val basic = Base64.encodeToString("$CLIENT_ID:$CLIENT_SECRET".toByteArray(), Base64.NO_WRAP)
-            setRequestProperty("Authorization", "Basic $basic")
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
+        val body = "grant_type=client_credentials&client_id=${Uri.encode(CLIENT_ID)}&client_secret=${Uri.encode(CLIENT_SECRET)}"
         conn.outputStream.use { it.write(body.toByteArray()) }
-        return readJson(conn)
+        val json = readJson(conn)
+        tokens.accessToken = json.getString("access_token")
+        tokens.expiresAtMillis = System.currentTimeMillis() + json.optLong("expires_in", 3600) * 1000
+        tokens.accessToken!!
     }
 
     /** Reads everything we need from the first vehicle on the account. */
     suspend fun fetchStatus(): VehicleStatus = withContext(Dispatchers.IO) {
-        refreshIfNeeded()
+        val token = appToken()
+        val userId = tokens.userId ?: error("Not connected")
         val vehicleId = tokens.vehicleId ?: run {
-            val list = get("/vehicles").getJSONArray("vehicles")
+            val list = get("/vehicles", token, userId).getJSONArray("vehicles")
             if (list.length() == 0) error("No vehicle on this Smartcar account")
             list.getString(0).also { tokens.vehicleId = it }
         }
-        val info = get("/vehicles/$vehicleId")
-        val fuel = get("/vehicles/$vehicleId/fuel")
-        val odo = get("/vehicles/$vehicleId/odometer")
-        val loc = runCatching { get("/vehicles/$vehicleId/location") }.getOrNull()
+        val info = get("/vehicles/$vehicleId", token, userId)
+        val fuel = get("/vehicles/$vehicleId/fuel", token, userId)
+        val odo = get("/vehicles/$vehicleId/odometer", token, userId)
+        val loc = runCatching { get("/vehicles/$vehicleId/location", token, userId) }.getOrNull()
 
         VehicleStatus(
             vehicleId = vehicleId,
@@ -112,10 +106,11 @@ class SmartcarClient(private val tokens: TokenStore) {
         )
     }
 
-    private fun get(path: String): JSONObject {
+    private fun get(path: String, token: String, userId: String): JSONObject {
         val conn = (URL("https://api.smartcar.com/v2.0$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            setRequestProperty("Authorization", "Bearer ${tokens.accessToken}")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("sc-user-id", userId)           // which connected user's cars
             setRequestProperty("SC-Unit-System", "imperial")   // miles, not km
         }
         return readJson(conn)

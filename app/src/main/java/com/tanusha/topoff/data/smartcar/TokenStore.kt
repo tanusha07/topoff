@@ -11,9 +11,10 @@ class TokenStore(context: Context) {
         get() = prefs.getString("access", null)
         set(v) = prefs.edit { putString("access", v) }
 
-    var refreshToken: String?
-        get() = prefs.getString("refresh", null)
-        set(v) = prefs.edit { putString("refresh", v) }
+    /** Smartcar's id for the person who connected their car (returned by the Connect page). */
+    var userId: String?
+        get() = prefs.getString("userId", null)
+        set(v) = prefs.edit { putString("userId", v) }
 
     var expiresAtMillis: Long
         get() = prefs.getLong("expires", 0L)
@@ -41,7 +42,7 @@ class TokenStore(context: Context) {
         get() = prefs.getFloat("tank", 13f)
         set(v) = prefs.edit { putFloat("tank", v) }
 
-    val isConnected: Boolean get() = refreshToken != null
+    val isConnected: Boolean get() = userId != null
 
     fun clear() = prefs.edit { clear() }
 }

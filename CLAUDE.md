@@ -23,7 +23,7 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 - Package `com.tanusha.topoff`. Min SDK 26, compile/target 37, AGP 9 with built-in Kotlin, KSP for Room.
 - `gradle.properties` has `android.disallowKotlinSourceSets=false` (needed for KSP + AGP 9). Keep it.
 - Secrets live only in `local.properties` (`SMARTCAR_APPLICATION_ID`, `SMARTCAR_CLIENT_ID`, `SMARTCAR_CLIENT_SECRET`) → `BuildConfig`. Never commit them, never print them.
-- Smartcar (2026 dashboard): Connect URL takes `application_id` (UUID from Application details tab); `client_id`/`client_secret` (`client_…`) are only for the token endpoint. Redirect URI: `sc<APPLICATION_ID>://exchange` (manifest placeholder `smartcarScheme`). Mode is `simulated` for now.
+- Smartcar (2026 model): Connect URL takes `application_id` (UUID) with `response_type=none` and redirects back with `user_id`. The app then gets an application access token via client-credentials at `https://iam.smartcar.com/oauth2/token` (`client_id`/`client_secret` = `client_…` values from API credentials tab; token lasts 1 h, no refresh) and calls `api.smartcar.com/v2.0` with `Authorization: Bearer` + `sc-user-id` header. Before Play Store: move the token call to a small backend (secret must not ship in the APK). Redirect URI: `sc<APPLICATION_ID>://exchange` (manifest placeholder `smartcarScheme`). Mode is `simulated` for now.
 - Prefer no new third-party libraries unless clearly needed; draw charts with Canvas.
 - Money math: price-less (auto-detected) fill-ups count as $0 until the user sets a price.
 - Commit messages: short imperative summary, then a blank line, then why.

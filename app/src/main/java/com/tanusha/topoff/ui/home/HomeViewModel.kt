@@ -76,25 +76,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().startActivity(intent)
     }
 
-    /** Called by MainActivity when the sc…://exchange link comes back. */
+    /** Called by MainActivity when the sc…://exchange link comes back with ?user_id=… */
     fun handleRedirect(uri: Uri) {
-        val code = uri.getQueryParameter("code")
+        val userId = uri.getQueryParameter("user_id")
         val error = uri.getQueryParameter("error")
-        if (code == null) {
+        if (userId == null) {
             _car.value = CarState.Error(uri.getQueryParameter("error_description") ?: error ?: "Connection cancelled")
             return
         }
-        viewModelScope.launch {
-            try {
-                smartcar.exchangeCode(code)
-                tokens.vehicleId = null
-                tokens.lastFuelPercent = -1f
-                _car.value = CarState.Connected(null, true, null)
-                syncNow()
-            } catch (e: Exception) {
-                _car.value = CarState.Error(e.message ?: "Could not connect")
-            }
-        }
+        smartcar.completeConnect(userId)
+        tokens.lastFuelPercent = -1f
+        _car.value = CarState.Connected(null, true, null)
+        syncNow()
     }
 
     /** Reads the car and, if the tank jumped, records a fill-up automatically. */
