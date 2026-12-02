@@ -16,4 +16,7 @@ data class FillUp(
     val isFullTank: Boolean = true
 ) {
     val totalCost: Double get() = gallons * pricePerGallon
+
+    /** Auto-detected fill-ups arrive without a price until the user taps one in. */
+    val needsPrice: Boolean get() = pricePerGallon <= 0.0
 }

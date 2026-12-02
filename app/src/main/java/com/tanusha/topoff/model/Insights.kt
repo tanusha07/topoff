@@ -52,14 +52,15 @@ object InsightsCalculator {
         // (that tank is still in the car).
         val fuelUsed = sorted.dropLast(1)
         val gallonsUsed = fuelUsed.sumOf { it.gallons }
-        val dollarsUsed = fuelUsed.sumOf { it.totalCost }
+        val dollarsUsed = fuelUsed.sumOf { it.totalCost }   // price-less fill-ups count as $0 until priced
 
-        val cheapestStation = fillUps
+        val priced = fillUps.filter { !it.needsPrice }
+        val cheapestStation = priced
             .groupBy { it.station }
             .mapValues { (_, list) -> list.map { it.pricePerGallon }.average() }
             .minByOrNull { it.value }
 
-        val cheapestDay = fillUps
+        val cheapestDay = priced
             .groupBy { it.date.dayOfWeek }
             .mapValues { (_, list) -> list.map { it.pricePerGallon }.average() }
             .minByOrNull { it.value }

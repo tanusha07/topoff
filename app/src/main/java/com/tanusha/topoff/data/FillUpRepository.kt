@@ -15,6 +15,8 @@ class FillUpRepository(private val dao: FillUpDao) {
 
     suspend fun add(fillUp: FillUp) = dao.insert(fillUp.toEntity())
 
+    suspend fun update(fillUp: FillUp) = dao.update(fillUp.toEntity())
+
     suspend fun delete(fillUp: FillUp) = dao.delete(fillUp.toEntity())
 
     suspend fun loadSampleData() {

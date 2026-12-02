@@ -35,6 +35,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,9 +77,18 @@ fun HomeScreen(
     fillUps: List<FillUp>,
     onAddClick: () -> Unit = {},
     onLoadSample: () -> Unit = {},
-    onDelete: (FillUp) -> Unit = {}
+    onDelete: (FillUp) -> Unit = {},
+    onSetPrice: (FillUp, Double) -> Unit = { _, _ -> },
+    carState: CarState = CarState.NotConfigured,
+    onConnectCar: () -> Unit = {},
+    onSyncCar: () -> Unit = {},
+    onDisconnectCar: () -> Unit = {}
 ) {
     val insights = remember(fillUps) { InsightsCalculator.from(fillUps) }
+    var pricing by remember { mutableStateOf<FillUp?>(null) }
+    pricing?.let { f ->
+        PriceDialog(fillUp = f, onDismiss = { pricing = null }, onConfirm = { onSetPrice(f, it); pricing = null })
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -86,7 +101,11 @@ fun HomeScreen(
         }
     ) { padding ->
         if (fillUps.isEmpty()) {
-            EmptyState(modifier = Modifier.padding(padding), onLoadSample = onLoadSample)
+            Column(modifier = Modifier.padding(padding).padding(horizontal = 20.dp)) {
+                Spacer(Modifier.height(12.dp))
+                MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar)
+                EmptyState(onLoadSample = onLoadSample)
+            }
             return@Scaffold
         }
         LazyColumn(
@@ -97,13 +116,16 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { Header() }
+            item { MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar) }
             item { CostPerMileCard(insights) }
             item { StatsGrid(insights) }
             item { SpendingCard(insights) }
             if (insights.mpgTrend.size >= 2) item { MpgTrendCard(insights) }
             item { SectionTitle("Recent fill-ups") }
             items(fillUps.sortedByDescending { it.odometerMiles }, key = { it.id }) { fillUp ->
-                SwipeToDeleteRow(onDelete = { onDelete(fillUp) }) { FillUpRow(fillUp) }
+                SwipeToDeleteRow(onDelete = { onDelete(fillUp) }) {
+                    FillUpRow(fillUp, onClick = { if (fillUp.needsPrice) pricing = fillUp })
+                }
             }
             item {
                 Text(
@@ -132,7 +154,7 @@ private fun SectionTitle(text: String) {
 private fun EmptyState(modifier: Modifier = Modifier, onLoadSample: () -> Unit) {
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -363,10 +385,12 @@ private fun SwipeToDeleteRow(onDelete: () -> Unit, content: @Composable () -> Un
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 
 @Composable
-private fun FillUpRow(fillUp: FillUp) {
+private fun FillUpRow(fillUp: FillUp, onClick: () -> Unit = {}) {
     SurfaceCard(corner = 18.dp) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -382,9 +406,39 @@ private fun FillUpRow(fillUp: FillUp) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(String.format(Locale.US, "$%.2f", fillUp.totalCost), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            if (fillUp.needsPrice) {
+                Text("Set price", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Amber)
+            } else {
+                Text(String.format(Locale.US, "$%.2f", fillUp.totalCost), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
+}
+
+/** The single tap we can't remove: the price per gallon the car can't know. */
+@Composable
+private fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val value = text.toDoubleOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Price per gallon") },
+        text = {
+            Column {
+                Text(String.format(Locale.US, "%s · %.1f gal", fillUp.station, fillUp.gallons), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("$ per gallon") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { value?.let(onConfirm) }, enabled = value != null && value > 0) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable

@@ -1,0 +1,41 @@
+# TopOff — project briefing for Claude Code
+
+## What this is
+An Android app (Kotlin, Jetpack Compose, Material 3, Room) that tracks fuel fill-ups and
+answers: cost per mile, cheapest station / day, efficiency trend. Differentiator: **zero typing,
+one tap** — fill-ups are detected automatically from connected-car data (Smartcar: fuel %, odometer,
+GPS); the user only taps the price.
+
+Owner: Tanusha Srinivasalu (beginner Android dev, strong in SQL/data). Portfolio project for
+data/analyst job interviews; also headed to the Play Store. Explain changes in plain words.
+
+## Layout
+- `app/src/main/java/com/tanusha/topoff/`
+  - `model/` — `FillUp` (one pump visit), `Insights` + `InsightsCalculator` (all the math)
+  - `data/db/` — Room: `FillUpEntity`, `FillUpDao`, `TopOffDatabase` (version 1, destructive migration OK while in dev)
+  - `data/FillUpRepository.kt`, `data/SampleData.kt`
+  - `data/smartcar/` — `SmartcarClient` (plain HttpURLConnection, OAuth code flow), `TokenStore` (SharedPreferences), `FillUpDetector` (fuel-% jump ≥ 15 pts = fill-up)
+  - `ui/home/` — `HomeScreen`, `HomeViewModel` (`CarState`), `MyCarCard`
+  - `ui/add/AddFillUpScreen.kt`, `ui/components/` (FuelGauge, BarChart, LineChart), `ui/theme/`
+- Navigation is a simple `enum Screen` in `MainActivity` (no nav library yet).
+
+## Conventions
+- Package `com.tanusha.topoff`. Min SDK 26, compile/target 37, AGP 9 with built-in Kotlin, KSP for Room.
+- `gradle.properties` has `android.disallowKotlinSourceSets=false` (needed for KSP + AGP 9). Keep it.
+- Secrets live only in `local.properties` (`SMARTCAR_CLIENT_ID`, `SMARTCAR_CLIENT_SECRET`) → `BuildConfig`. Never commit them, never print them.
+- Smartcar redirect URI: `sc<CLIENT_ID>://exchange` (manifest placeholder `smartcarScheme`). Mode is `simulated` for now.
+- Prefer no new third-party libraries unless clearly needed; draw charts with Canvas.
+- Money math: price-less (auto-detected) fill-ups count as $0 until the user sets a price.
+- Commit messages: short imperative summary, then a blank line, then why.
+
+## Roadmap
+1. ✅ Phone app basics (Room, add screen)
+2. ✅ Insights + charts (weekly/monthly spend, MPG trend, swipe-to-delete)
+3. 🟡 Automatic tracking — 3a connect + manual "Sync now" (done); 3b background sync with WorkManager + notification + station names via Places; encrypt tokens
+4. Android Automotive OS demo (emulator)
+5. Play Store (closed test, 12 testers), README polish, LinkedIn posts
+6. Two documents: professional (interview) + plain-words explainer
+
+## Build & run
+Open in Android Studio, Sync, Run on the "Medium Phone API 37" emulator. From a shell:
+`.\gradlew.bat assembleDebug` (Windows). Tests: `.\gradlew.bat testDebugUnitTest`.

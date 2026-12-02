@@ -23,7 +23,18 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 - Android Automotive OS emulator demo for the in-car dashboard view
 
 ## Status
-🚧 In progress — started Nov 30, 2026. See the project board / commits for progress.
+🚧 In progress — started Nov 30, 2026.
+
+- ✅ Phase 1 — fill-up log with local database
+- ✅ Phase 2 — cost per mile, MPG trend, weekly/monthly spending charts, cheapest station & day
+- 🟡 Phase 3 — connected-car sync via Smartcar (simulated mode): connect, read fuel/odometer/location, auto-detect fill-ups
+- ⏳ Phase 4 — Android Automotive OS dashboard view
+- ⏳ Phase 5 — Play Store release
+
+## Run it yourself
+1. Clone, open in Android Studio.
+2. (Optional, for car sync) create a free app at [dashboard.smartcar.com](https://dashboard.smartcar.com), add redirect URI `sc<CLIENT_ID>://exchange`, and put `SMARTCAR_CLIENT_ID` / `SMARTCAR_CLIENT_SECRET` in `local.properties`.
+3. Run on an emulator (API 26+).
 
 ## Author
 Tanusha Srinivasalu · [LinkedIn](https://www.linkedin.com/in/tanusha-srinivasalu-37b3491aa/) · [GitHub](https://github.com/tanusha07)

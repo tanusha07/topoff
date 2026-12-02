@@ -1,3 +1,12 @@
+import java.util.Properties
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val smartcarClientId: String = localProps.getProperty("SMARTCAR_CLIENT_ID", "")
+val smartcarClientSecret: String = localProps.getProperty("SMARTCAR_CLIENT_SECRET", "")
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -18,6 +27,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Keys come from local.properties (git-ignored) so they never reach GitHub.
+        buildConfigField("String", "SMARTCAR_CLIENT_ID", "\"$smartcarClientId\"")
+        buildConfigField("String", "SMARTCAR_CLIENT_SECRET", "\"$smartcarClientSecret\"")
+        manifestPlaceholders["smartcarScheme"] = "sc$smartcarClientId"
     }
 
     buildTypes {
@@ -34,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
