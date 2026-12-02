@@ -29,21 +29,24 @@ data class VehicleStatus(
 class SmartcarClient(private val tokens: TokenStore) {
 
     companion object {
+        /** Shown on the dashboard's Application details tab; used by the Connect login page. */
+        const val APPLICATION_ID = BuildConfig.SMARTCAR_APPLICATION_ID
+        /** From the API credentials tab (client_…); used only to exchange/refresh tokens. */
         const val CLIENT_ID = BuildConfig.SMARTCAR_CLIENT_ID
         private const val CLIENT_SECRET = BuildConfig.SMARTCAR_CLIENT_SECRET
-        val REDIRECT_URI = "sc$CLIENT_ID://exchange"
+        val REDIRECT_URI = "sc$APPLICATION_ID://exchange"
         private const val SCOPE = "read_vehicle_info read_fuel read_odometer read_location"
 
         /** "simulated" = Smartcar's fake cars (what we use for now). "live" = real cars. */
         const val MODE = "simulated"
 
-        val isConfigured: Boolean get() = CLIENT_ID.isNotBlank() && CLIENT_SECRET.isNotBlank()
+        val isConfigured: Boolean get() = APPLICATION_ID.isNotBlank() && CLIENT_ID.isNotBlank() && CLIENT_SECRET.isNotBlank()
 
         /** The web page where the user logs in to their car brand and approves TopOff. */
         fun connectUrl(state: String): Uri = Uri.parse("https://connect.smartcar.com/oauth/authorize")
             .buildUpon()
             .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("client_id", CLIENT_ID)
+            .appendQueryParameter("application_id", APPLICATION_ID)
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
             .appendQueryParameter("scope", SCOPE)
             .appendQueryParameter("mode", MODE)

@@ -33,7 +33,7 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 
 ## Run it yourself
 1. Clone, open in Android Studio.
-2. (Optional, for car sync) create a free app at [dashboard.smartcar.com](https://dashboard.smartcar.com), add redirect URI `sc<CLIENT_ID>://exchange`, and put `SMARTCAR_CLIENT_ID` / `SMARTCAR_CLIENT_SECRET` in `local.properties`.
+2. (Optional, for car sync) create a free app at [dashboard.smartcar.com](https://dashboard.smartcar.com), add redirect URI `sc<APPLICATION_ID>://exchange`, and put `SMARTCAR_APPLICATION_ID`, `SMARTCAR_CLIENT_ID` and `SMARTCAR_CLIENT_SECRET` in `local.properties`.
 3. Run on an emulator (API 26+).
 
 ## Author

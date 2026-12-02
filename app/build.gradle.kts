@@ -6,6 +6,7 @@ val localProps = Properties().apply {
 }
 val smartcarClientId: String = localProps.getProperty("SMARTCAR_CLIENT_ID", "")
 val smartcarClientSecret: String = localProps.getProperty("SMARTCAR_CLIENT_SECRET", "")
+val smartcarApplicationId: String = localProps.getProperty("SMARTCAR_APPLICATION_ID", "")
 
 plugins {
     alias(libs.plugins.android.application)
@@ -31,7 +32,8 @@ android {
         // Keys come from local.properties (git-ignored) so they never reach GitHub.
         buildConfigField("String", "SMARTCAR_CLIENT_ID", "\"$smartcarClientId\"")
         buildConfigField("String", "SMARTCAR_CLIENT_SECRET", "\"$smartcarClientSecret\"")
-        manifestPlaceholders["smartcarScheme"] = "sc$smartcarClientId"
+        buildConfigField("String", "SMARTCAR_APPLICATION_ID", "\"$smartcarApplicationId\"")
+        manifestPlaceholders["smartcarScheme"] = "sc$smartcarApplicationId"
     }
 
     buildTypes {
