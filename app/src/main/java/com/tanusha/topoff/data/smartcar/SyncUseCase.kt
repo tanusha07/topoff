@@ -5,8 +5,10 @@ import com.tanusha.topoff.data.FillUpRepository
 import com.tanusha.topoff.data.SettingsStore
 import com.tanusha.topoff.data.db.TopOffDatabase
 import com.tanusha.topoff.model.FillUp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * One sync = read the car, compare with last time, save a fill-up if the tank jumped.
@@ -29,7 +31,8 @@ class SyncUseCase(context: Context) {
     private val detector = FillUpDetector(app, tokens, SettingsStore(app))
     private val repository = FillUpRepository(TopOffDatabase.get(app).fillUpDao())
 
-    suspend fun run(): Outcome = lock.withLock {
+    /** Runs on a background thread: the GPS-to-address lookup is a network call and must not freeze the screen. */
+    suspend fun run(): Outcome = withContext(Dispatchers.IO) { lock.withLock {
         val status = smartcar.fetchStatus()
         when (val r = detector.check(status)) {
             is FillUpDetector.Result.Detected -> {
@@ -39,7 +42,7 @@ class SyncUseCase(context: Context) {
             FillUpDetector.Result.FirstReading -> Outcome.FirstReading(status)
             FillUpDetector.Result.NoChange -> Outcome.NoChange(status)
         }
-    }
+    } }
 
     companion object {
         /**
