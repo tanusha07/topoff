@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -82,10 +84,21 @@ fun HomeScreen(
     carState: CarState = CarState.NotConfigured,
     onConnectCar: () -> Unit = {},
     onSyncCar: () -> Unit = {},
-    onDisconnectCar: () -> Unit = {}
+    onDisconnectCar: () -> Unit = {},
+    priceRequestId: Long? = null,
+    onPriceRequestHandled: () -> Unit = {},
+    askNotifications: Boolean = false,
+    onNotificationsAsked: () -> Unit = {},
+    onSettingsClick: () -> Unit = {}
 ) {
     val insights = remember(fillUps) { InsightsCalculator.from(fillUps) }
     var pricing by remember { mutableStateOf<FillUp?>(null) }
+    // Came from a notification tap: open the price dialog once that fill-up has loaded from the database.
+    LaunchedEffect(priceRequestId, fillUps) {
+        val target = priceRequestId?.let { id -> fillUps.firstOrNull { it.id == id } } ?: return@LaunchedEffect
+        if (target.needsPrice) pricing = target
+        onPriceRequestHandled()
+    }
     pricing?.let { f ->
         PriceDialog(fillUp = f, onDismiss = { pricing = null }, onConfirm = { onSetPrice(f, it); pricing = null })
     }
@@ -103,7 +116,9 @@ fun HomeScreen(
         if (fillUps.isEmpty()) {
             Column(modifier = Modifier.padding(padding).padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(12.dp))
-                MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar)
+                Header(onSettingsClick)
+                Spacer(Modifier.height(16.dp))
+                MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar, askNotifications, onNotificationsAsked)
                 EmptyState(onLoadSample = onLoadSample)
             }
             return@Scaffold
@@ -115,8 +130,8 @@ fun HomeScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { Header() }
-            item { MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar) }
+            item { Header(onSettingsClick) }
+            item { MyCarCard(carState, onConnectCar, onSyncCar, onDisconnectCar, askNotifications, onNotificationsAsked) }
             item { CostPerMileCard(insights) }
             item { StatsGrid(insights) }
             item { SpendingCard(insights) }
@@ -180,7 +195,7 @@ private fun EmptyState(modifier: Modifier = Modifier, onLoadSample: () -> Unit) 
 }
 
 @Composable
-private fun Header() {
+private fun Header(onSettingsClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -199,6 +214,9 @@ private fun Header() {
             modifier = Modifier.size(44.dp).background(Amber, CircleShape),
             contentAlignment = Alignment.Center
         ) { Text("⛽", fontSize = 22.sp) }
+        IconButton(onClick = onSettingsClick) {
+            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

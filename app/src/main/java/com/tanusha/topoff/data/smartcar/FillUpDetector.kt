@@ -2,6 +2,7 @@ package com.tanusha.topoff.data.smartcar
 
 import android.content.Context
 import android.location.Geocoder
+import com.tanusha.topoff.data.SettingsStore
 import com.tanusha.topoff.model.FillUp
 import java.time.LocalDate
 import java.util.Locale
@@ -10,7 +11,11 @@ import java.util.Locale
  * The "zero typing" brain: compares the car's current fuel level with the last one we saw.
  * A jump of 15 percentage points or more means someone filled the tank.
  */
-class FillUpDetector(private val context: Context, private val tokens: TokenStore) {
+class FillUpDetector(
+    private val context: Context,
+    private val tokens: TokenStore,
+    private val settings: SettingsStore
+) {
 
     companion object { const val JUMP_THRESHOLD = 15f }
 
@@ -34,7 +39,7 @@ class FillUpDetector(private val context: Context, private val tokens: TokenStor
     }
 
     private fun buildFillUp(status: VehicleStatus, previousFuel: Float): FillUp {
-        val gallons = (status.fuelPercent - previousFuel) / 100f * tokens.tankGallons
+        val gallons = (status.fuelPercent - previousFuel) / 100f * settings.tankGallons
         return FillUp(
             id = 0,
             date = LocalDate.now(),

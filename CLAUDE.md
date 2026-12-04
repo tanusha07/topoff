@@ -13,9 +13,10 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 - `app/src/main/java/com/tanusha/topoff/`
   - `model/` — `FillUp` (one pump visit), `Insights` + `InsightsCalculator` (all the math)
   - `data/db/` — Room: `FillUpEntity`, `FillUpDao`, `TopOffDatabase` (version 1, destructive migration OK while in dev)
-  - `data/FillUpRepository.kt`, `data/SampleData.kt`
-  - `data/smartcar/` — `SmartcarClient` (plain HttpURLConnection, OAuth code flow), `TokenStore` (SharedPreferences), `FillUpDetector` (fuel-% jump ≥ 15 pts = fill-up)
-  - `ui/home/` — `HomeScreen`, `HomeViewModel` (`CarState`), `MyCarCard`
+  - `data/FillUpRepository.kt`, `data/SampleData.kt`, `data/SettingsStore.kt` (tank size, auto-sync switch, notification-asked flag; survives disconnect)
+  - `data/smartcar/` — `SmartcarClient` (plain HttpURLConnection), `TokenStore` (SharedPreferences, login only; wiped on disconnect), `FillUpDetector` (fuel-% jump ≥ 15 pts = fill-up), `SyncUseCase` (one sync; shared by "Sync now" and the worker, guarded by a Mutex), `SyncWorker` + `SyncScheduler` (unique periodic work "car-sync", 15 min, needs network), `FillUpNotifier` (channel `fill_ups`; tap opens the price dialog via extra `fillUpId`)
+  - `ui/home/` — `HomeScreen`, `HomeViewModel` (`CarState`), `MyCarCard` (asks POST_NOTIFICATIONS once after connect on Android 13+)
+  - `ui/settings/SettingsScreen.kt` — tank size, "Sync every 15 min", Disconnect (gear icon in home header)
   - `ui/add/AddFillUpScreen.kt`, `ui/components/` (FuelGauge, BarChart, LineChart), `ui/theme/`
 - Navigation is a simple `enum Screen` in `MainActivity` (no nav library yet).
 
@@ -31,7 +32,7 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 ## Roadmap
 1. ✅ Phone app basics (Room, add screen)
 2. ✅ Insights + charts (weekly/monthly spend, MPG trend, swipe-to-delete)
-3. 🟡 Automatic tracking — 3a connect + manual "Sync now" (done); 3b background sync with WorkManager + notification + station names via Places; encrypt tokens
+3. 🟡 Automatic tracking — 3a connect + manual "Sync now" ✅; 3b background sync (WorkManager, 15 min) + fill-up notification + settings screen ✅. Still open: backend for the token call, real station names via Places, encrypt tokens
 4. Android Automotive OS demo (emulator)
 5. Play Store (closed test, 12 testers), README polish, LinkedIn posts
 6. Two documents: professional (interview) + plain-words explainer

@@ -27,7 +27,7 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 
 - ✅ Phase 1 — fill-up log with local database
 - ✅ Phase 2 — cost per mile, MPG trend, weekly/monthly spending charts, cheapest station & day
-- 🟡 Phase 3 — connected-car sync via Smartcar (simulated mode): connect, read fuel/odometer/location, auto-detect fill-ups
+- 🟡 Phase 3 — connected-car sync via Smartcar (simulated mode): connect, read fuel/odometer/location, auto-detect fill-ups, background check every 15 min with a "Fill-up detected — tap to set the price" notification, settings (tank size, sync on/off, disconnect). Next: a small backend for Smartcar tokens and real station names
 - ⏳ Phase 4 — Android Automotive OS dashboard view
 - ⏳ Phase 5 — Play Store release
 

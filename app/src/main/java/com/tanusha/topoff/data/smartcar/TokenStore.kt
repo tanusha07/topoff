@@ -37,11 +37,6 @@ class TokenStore(context: Context) {
         get() = prefs.getLong("lastSync", 0L)
         set(v) = prefs.edit { putLong("lastSync", v) }
 
-    /** Tank size in gallons; used to turn a % jump into gallons. Default is a typical sedan. */
-    var tankGallons: Float
-        get() = prefs.getFloat("tank", 13f)
-        set(v) = prefs.edit { putFloat("tank", v) }
-
     val isConnected: Boolean get() = userId != null
 
     fun clear() = prefs.edit { clear() }

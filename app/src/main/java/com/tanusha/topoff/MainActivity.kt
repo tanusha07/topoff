@@ -13,9 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tanusha.topoff.data.smartcar.FillUpNotifier
 import com.tanusha.topoff.ui.add.AddFillUpScreen
 import com.tanusha.topoff.ui.home.HomeScreen
 import com.tanusha.topoff.ui.home.HomeViewModel
+import com.tanusha.topoff.ui.home.CarState
+import com.tanusha.topoff.ui.settings.SettingsScreen
 import com.tanusha.topoff.ui.theme.TopoffTheme
 
 class MainActivity : ComponentActivity() {
@@ -25,7 +28,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleSmartcarRedirect(intent)
+        FillUpNotifier.createChannel(this)
+        handleIncoming(intent)
         setContent {
             TopoffTheme { TopOffApp(viewModel) }
         }
@@ -34,21 +38,32 @@ class MainActivity : ComponentActivity() {
     /** The browser comes back here with sc…://exchange?code=… after the user connects a car. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleSmartcarRedirect(intent)
+        handleIncoming(intent)
     }
 
-    private fun handleSmartcarRedirect(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (data.host == "exchange") viewModel.handleRedirect(data)
+    /** Two ways in from outside: Smartcar's redirect link, or a tapped "Fill-up detected" notification. */
+    private fun handleIncoming(intent: Intent?) {
+        intent ?: return
+        val data = intent.data
+        if (data != null && data.host == "exchange") viewModel.handleRedirect(data)
+        val fillUpId = intent.getLongExtra(FillUpNotifier.EXTRA_FILL_UP_ID, -1L)
+        if (fillUpId > 0) {
+            viewModel.requestPrice(fillUpId)
+            intent.removeExtra(FillUpNotifier.EXTRA_FILL_UP_ID)   // don't reopen the dialog on rotation
+        }
     }
 }
 
-private enum class Screen { Home, Add }
+private enum class Screen { Home, Add, Settings }
 
 @Composable
 private fun TopOffApp(viewModel: HomeViewModel) {
     val fillUps by viewModel.fillUps.collectAsStateWithLifecycle()
     val car by viewModel.car.collectAsStateWithLifecycle()
+    val priceRequest by viewModel.priceRequest.collectAsStateWithLifecycle()
+    val askNotifications by viewModel.askNotifications.collectAsStateWithLifecycle()
+    val tankGallons by viewModel.tankGallons.collectAsStateWithLifecycle()
+    val autoSync by viewModel.autoSync.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.Home) }
 
     when (screen) {
@@ -61,7 +76,12 @@ private fun TopOffApp(viewModel: HomeViewModel) {
             carState = car,
             onConnectCar = { viewModel.connectCar() },
             onSyncCar = { viewModel.syncNow() },
-            onDisconnectCar = { viewModel.disconnectCar() }
+            onDisconnectCar = { viewModel.disconnectCar() },
+            priceRequestId = priceRequest,
+            onPriceRequestHandled = { viewModel.priceRequestHandled() },
+            askNotifications = askNotifications,
+            onNotificationsAsked = { viewModel.notificationsAsked() },
+            onSettingsClick = { screen = Screen.Settings }
         )
         Screen.Add -> {
             BackHandler { screen = Screen.Home }
@@ -71,6 +91,18 @@ private fun TopOffApp(viewModel: HomeViewModel) {
                     viewModel.addFillUp(station, gallons, price, odometer)
                     screen = Screen.Home
                 },
+                onBack = { screen = Screen.Home }
+            )
+        }
+        Screen.Settings -> {
+            BackHandler { screen = Screen.Home }
+            SettingsScreen(
+                tankGallons = tankGallons,
+                autoSync = autoSync,
+                carConnected = car is CarState.Connected || car is CarState.Error,
+                onTankGallonsChange = { viewModel.setTankGallons(it) },
+                onAutoSyncChange = { viewModel.setAutoSync(it) },
+                onDisconnect = { viewModel.disconnectCar(); screen = Screen.Home },
                 onBack = { screen = Screen.Home }
             )
         }

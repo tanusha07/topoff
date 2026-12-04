@@ -1,5 +1,10 @@
 package com.tanusha.topoff.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -23,7 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +48,13 @@ fun MyCarCard(
     state: CarState,
     onConnect: () -> Unit,
     onSync: () -> Unit,
-    onDisconnect: () -> Unit
+    onDisconnect: () -> Unit,
+    askNotifications: Boolean = false,
+    onNotificationsAsked: () -> Unit = {}
 ) {
+    if (state is CarState.Connected && askNotifications) {
+        AskNotificationPermissionOnce(onNotificationsAsked)
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -126,6 +139,25 @@ private fun ConnectedBody(state: CarState.Connected, onSync: () -> Unit, onDisco
         }
         Spacer(Modifier.padding(4.dp))
         TextButton(onClick = onDisconnect) { Text("Disconnect") }
+    }
+}
+
+/**
+ * Android 13+ shows a system "Allow notifications?" popup. We ask once, right after the car connects,
+ * because that's when the user understands why TopOff wants to notify them.
+ */
+@Composable
+private fun AskNotificationPermissionOnce(onAsked: () -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        LaunchedEffect(Unit) { onAsked() }   // older Android: allowed by default
+        return
+    }
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onAsked() }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) onAsked() else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 

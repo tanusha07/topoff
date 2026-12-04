@@ -6,9 +6,11 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tanusha.topoff.data.FillUpRepository
+import com.tanusha.topoff.data.SettingsStore
 import com.tanusha.topoff.data.db.TopOffDatabase
-import com.tanusha.topoff.data.smartcar.FillUpDetector
 import com.tanusha.topoff.data.smartcar.SmartcarClient
+import com.tanusha.topoff.data.smartcar.SyncScheduler
+import com.tanusha.topoff.data.smartcar.SyncUseCase
 import com.tanusha.topoff.data.smartcar.TokenStore
 import com.tanusha.topoff.data.smartcar.VehicleStatus
 import com.tanusha.topoff.model.FillUp
@@ -35,7 +37,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = FillUpRepository(TopOffDatabase.get(app).fillUpDao())
     private val tokens = TokenStore(app)
     private val smartcar = SmartcarClient(tokens)
-    private val detector = FillUpDetector(app, tokens)
+    private val settings = SettingsStore(app)
+    private val sync = SyncUseCase(app)
     private var pendingState: String? = null
 
     val fillUps: StateFlow<List<FillUp>> = repository.fillUps
@@ -50,7 +53,20 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     )
     val car: StateFlow<CarState> = _car.asStateFlow()
 
-    init { if (tokens.isConnected) syncNow() }
+    /** Set when the user tapped a "Fill-up detected" notification: open the price dialog for this id. */
+    private val _priceRequest = MutableStateFlow<Long?>(null)
+    val priceRequest: StateFlow<Long?> = _priceRequest.asStateFlow()
+
+    /** True until we've asked once for the notification permission (Android 13+). */
+    private val _askNotifications = MutableStateFlow(!settings.notificationsAsked)
+    val askNotifications: StateFlow<Boolean> = _askNotifications.asStateFlow()
+
+    init {
+        if (tokens.isConnected) {
+            if (settings.autoSync) SyncScheduler.start(app)   // no-op if it's already scheduled
+            syncNow()
+        }
+    }
 
     // ---- manual entry ----
 
@@ -65,6 +81,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun delete(fillUp: FillUp) = viewModelScope.launch { repository.delete(fillUp) }
     fun loadSampleData() = viewModelScope.launch { repository.loadSampleData() }
+
+    fun requestPrice(fillUpId: Long) { _priceRequest.value = fillUpId }
+    fun priceRequestHandled() { _priceRequest.value = null }
+
+    fun notificationsAsked() {
+        settings.notificationsAsked = true
+        _askNotifications.value = false
+    }
 
     // ---- car connection ----
 
@@ -87,6 +111,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         smartcar.completeConnect(userId)
         tokens.lastFuelPercent = -1f
         _car.value = CarState.Connected(null, true, null)
+        if (settings.autoSync) SyncScheduler.start(getApplication())
         syncNow()
     }
 
@@ -97,16 +122,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _car.value = CarState.Connected(previous, syncing = true, message = null)
         viewModelScope.launch {
             try {
-                val status = smartcar.fetchStatus()
-                val message = when (val r = detector.check(status)) {
-                    is FillUpDetector.Result.Detected -> {
-                        repository.add(r.fillUp)
-                        "Fill-up detected: ~${r.fillUp.gallons} gal. Tap it to set the price."
-                    }
-                    FillUpDetector.Result.FirstReading -> "Connected. Baseline saved; next fill-up will be detected."
-                    FillUpDetector.Result.NoChange -> null
+                val outcome = sync.run()
+                val message = when (outcome) {
+                    is SyncUseCase.Outcome.FillUpSaved ->
+                        "Fill-up detected: ~${outcome.fillUp.gallons} gal at ${outcome.fillUp.station}. Tap it to set the price."
+                    is SyncUseCase.Outcome.FirstReading -> "Connected. Baseline saved; next fill-up will be detected."
+                    is SyncUseCase.Outcome.NoChange -> null
                 }
-                _car.value = CarState.Connected(status, syncing = false, message = message)
+                _car.value = CarState.Connected(outcome.status, syncing = false, message = message)
             } catch (e: Exception) {
                 _car.value = CarState.Error(e.message ?: "Sync failed")
             }
@@ -114,10 +137,29 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnectCar() {
+        SyncScheduler.stop(getApplication())
         tokens.clear()
         _car.value = CarState.NotConnected
     }
 
-    fun setTankGallons(gallons: Float) { tokens.tankGallons = gallons }
-    val tankGallons: Float get() = tokens.tankGallons
+    // ---- settings ----
+
+    private val _tankGallons = MutableStateFlow(settings.tankGallons)
+    val tankGallons: StateFlow<Float> = _tankGallons.asStateFlow()
+
+    private val _autoSync = MutableStateFlow(settings.autoSync)
+    val autoSync: StateFlow<Boolean> = _autoSync.asStateFlow()
+
+    fun setTankGallons(gallons: Float) {
+        settings.tankGallons = gallons
+        _tankGallons.value = gallons
+    }
+
+    /** Turns the 15-minute background check on or off (it only runs while a car is connected). */
+    fun setAutoSync(enabled: Boolean) {
+        settings.autoSync = enabled
+        _autoSync.value = enabled
+        if (enabled && tokens.isConnected) SyncScheduler.start(getApplication())
+        else SyncScheduler.stop(getApplication())
+    }
 }
