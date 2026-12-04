@@ -16,11 +16,17 @@ Most fuel-tracking apps make you type the miles, gallons and price after every f
 
 Weekly and monthly charts, small playful animations, and a clear overall report.
 
+## Screenshots
+
+| Phone | In the car (Android Automotive OS) |
+|---|---|
+| <img src="docs/screenshots/phone-home.png" width="260" alt="TopOff home screen on a phone"> | <img src="docs/screenshots/car-dashboard.png" width="520" alt="TopOff dashboard on a car screen"> |
+
 ## Tech
 - Kotlin · Jetpack Compose · Material 3
 - Room (SQLite) for local storage
 - Smartcar API for connected-car data (fuel level, odometer, location)
-- Android Automotive OS emulator demo for the in-car dashboard view
+- Android Automotive OS: the same app shows a landscape, glanceable dashboard on a car's built-in screen
 
 ## Status
 🚧 In progress — started Nov 30, 2026.
@@ -28,7 +34,7 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 - ✅ Phase 1 — fill-up log with local database
 - ✅ Phase 2 — cost per mile, MPG trend, weekly/monthly spending charts, cheapest station & day
 - 🟡 Phase 3 — connected-car sync via Smartcar (simulated mode): connect, read fuel/odometer/location, auto-detect fill-ups, background check every 15 min with a "Fill-up detected — tap to set the price" notification, settings (tank size, sync on/off, disconnect). Next: a small backend for Smartcar tokens and real station names
-- ⏳ Phase 4 — Android Automotive OS dashboard view
+- ✅ Phase 4 — Android Automotive OS dashboard: big cost-per-mile gauge, car status, stat tiles and monthly spending; only Sync now and Set price (no typing in the car)
 - ⏳ Phase 5 — Play Store release
 
 ## Run it yourself

@@ -50,7 +50,8 @@ fun MyCarCard(
     onSync: () -> Unit,
     onDisconnect: () -> Unit,
     askNotifications: Boolean = false,
-    onNotificationsAsked: () -> Unit = {}
+    onNotificationsAsked: () -> Unit = {},
+    showDisconnect: Boolean = true        // the car dashboard hides it: fewer, bigger buttons
 ) {
     if (state is CarState.Connected && askNotifications) {
         AskNotificationPermissionOnce(onNotificationsAsked)
@@ -90,19 +91,21 @@ fun MyCarCard(
                     Spacer(Modifier.height(8.dp))
                     Row {
                         OutlinedButton(onClick = onSync) { Text("Retry") }
-                        Spacer(Modifier.padding(4.dp))
-                        TextButton(onClick = onDisconnect) { Text("Disconnect") }
+                        if (showDisconnect) {
+                            Spacer(Modifier.padding(4.dp))
+                            TextButton(onClick = onDisconnect) { Text("Disconnect") }
+                        }
                     }
                 }
 
-                is CarState.Connected -> ConnectedBody(state, onSync, onDisconnect)
+                is CarState.Connected -> ConnectedBody(state, onSync, onDisconnect, showDisconnect)
             }
         }
     }
 }
 
 @Composable
-private fun ConnectedBody(state: CarState.Connected, onSync: () -> Unit, onDisconnect: () -> Unit) {
+private fun ConnectedBody(state: CarState.Connected, onSync: () -> Unit, onDisconnect: () -> Unit, showDisconnect: Boolean) {
     val s = state.status
     if (s != null) {
         Text(
@@ -137,8 +140,10 @@ private fun ConnectedBody(state: CarState.Connected, onSync: () -> Unit, onDisco
             if (state.syncing) CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             else Text("Sync now", fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.padding(4.dp))
-        TextButton(onClick = onDisconnect) { Text("Disconnect") }
+        if (showDisconnect) {
+            Spacer(Modifier.padding(4.dp))
+            TextButton(onClick = onDisconnect) { Text("Disconnect") }
+        }
     }
 }
 

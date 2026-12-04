@@ -265,7 +265,7 @@ private fun CostPerMileCard(insights: Insights) {
 }
 
 @Composable
-private fun StatsGrid(insights: Insights) {
+internal fun StatsGrid(insights: Insights) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(Modifier.weight(1f), "🚗", String.format(Locale.US, "%.1f", insights.milesPerGallon), "MPG")
@@ -307,7 +307,7 @@ private fun StatTile(
 }
 
 @Composable
-private fun SpendingCard(insights: Insights) {
+internal fun SpendingCard(insights: Insights, chartHeight: androidx.compose.ui.unit.Dp = 140.dp) {
     var monthly by rememberSaveable { mutableStateOf(true) }
     val buckets = if (monthly) insights.monthlySpend else insights.weeklySpend
     val total = buckets.sumOf { it.amount }
@@ -331,7 +331,8 @@ private fun SpendingCard(insights: Insights) {
             BarChart(
                 buckets = buckets,
                 barColor = MaterialTheme.colorScheme.surfaceVariant,
-                highlightColor = Amber
+                highlightColor = Amber,
+                chartHeight = chartHeight
             )
         }
     }
@@ -435,7 +436,7 @@ private fun FillUpRow(fillUp: FillUp, onClick: () -> Unit = {}) {
 
 /** The single tap we can't remove: the price per gallon the car can't know. */
 @Composable
-private fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
+internal fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
     var text by remember { mutableStateOf("") }
     val value = text.toDoubleOrNull()
     AlertDialog(
@@ -460,7 +461,7 @@ private fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Doubl
 }
 
 @Composable
-private fun SurfaceCard(
+internal fun SurfaceCard(
     modifier: Modifier = Modifier,
     corner: androidx.compose.ui.unit.Dp = 28.dp,
     content: @Composable () -> Unit

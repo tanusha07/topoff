@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tanusha.topoff.model.SpendBucket
 
@@ -31,7 +32,8 @@ fun BarChart(
     buckets: List<SpendBucket>,
     barColor: Color,
     highlightColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    chartHeight: Dp = 140.dp
 ) {
     var progressTarget by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(buckets) { progressTarget = 0f; progressTarget = 1f }
@@ -44,7 +46,7 @@ fun BarChart(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(chartHeight)
         ) {
             val n = buckets.size
             if (n == 0) return@Canvas

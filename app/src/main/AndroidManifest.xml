@@ -6,6 +6,9 @@
     <!-- Android 13+: needed to show "Fill-up detected" notifications. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Runs on Android Automotive OS (car screens) as well as phones; "false" keeps phones allowed. -->
+    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

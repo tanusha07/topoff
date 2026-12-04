@@ -17,6 +17,7 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
   - `data/smartcar/` — `SmartcarClient` (plain HttpURLConnection), `TokenStore` (SharedPreferences, login only; wiped on disconnect), `FillUpDetector` (fuel-% jump ≥ 15 pts = fill-up), `SyncUseCase` (one sync; shared by "Sync now" and the worker, guarded by a Mutex), `SyncWorker` + `SyncScheduler` (unique periodic work "car-sync", 15 min, needs network), `FillUpNotifier` (channel `fill_ups`; tap opens the price dialog via extra `fillUpId`)
   - `ui/home/` — `HomeScreen`, `HomeViewModel` (`CarState`), `MyCarCard` (asks POST_NOTIFICATIONS once after connect on Android 13+)
   - `ui/settings/SettingsScreen.kt` — tank size, "Sync every 15 min", Disconnect (gear icon in home header)
+  - `ui/car/CarDashboardScreen.kt` — Android Automotive OS view, shown instead of the phone UI when `FEATURE_AUTOMOTIVE` is present (`CarApp` in MainActivity). Two landscape columns reusing `StatsGrid`, `SpendingCard`, `PriceDialog`, `MyCarCard(showDisconnect = false)`; everything drawn 1.35× via `LocalDensity`. No add form, no settings.
   - `ui/add/AddFillUpScreen.kt`, `ui/components/` (FuelGauge, BarChart, LineChart), `ui/theme/`
 - Navigation is a simple `enum Screen` in `MainActivity` (no nav library yet).
 
@@ -33,9 +34,15 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 1. ✅ Phone app basics (Room, add screen)
 2. ✅ Insights + charts (weekly/monthly spend, MPG trend, swipe-to-delete)
 3. 🟡 Automatic tracking — 3a connect + manual "Sync now" ✅; 3b background sync (WorkManager, 15 min) + fill-up notification + settings screen ✅. Still open: backend for the token call, real station names via Places, encrypt tokens
-4. Android Automotive OS demo (emulator)
+4. ✅ Android Automotive OS dashboard (emulator `TopOff_Car`)
 5. Play Store (closed test, 12 testers), README polish, LinkedIn posts
 6. Two documents: professional (interview) + plain-words explainer
+
+## Car emulator (AAOS)
+- AVD `TopOff_Car`: `system-images;android-35-ext15;android-automotive;x86_64`, device `automotive_1080p_landscape` (1080×600 @ 120 dpi). API 36.1 automotive exists only on the canary channel.
+- `cmdline-tools/latest` is installed. `sdkmanager` now forwards to the `android` CLI; use `android.exe --no-metrics sdk install "system-images/..."` (slashes; `;` breaks through `.bat` files).
+- The car has two displays, so screenshots need one: `adb -s emulator-5556 exec-out screencap -p -d <id>` (ids from `dumpsys SurfaceFlinger --display-id`; main screen is `EMU_display_0`).
+- Screenshots live in `docs/screenshots/` (README uses them).
 
 ## Build & run
 Open in Android Studio, Sync, Run on the "Medium Phone API 37" emulator. From a shell:

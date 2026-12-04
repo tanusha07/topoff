@@ -1,6 +1,7 @@
 package com.tanusha.topoff
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanusha.topoff.data.smartcar.FillUpNotifier
 import com.tanusha.topoff.ui.add.AddFillUpScreen
+import com.tanusha.topoff.ui.car.CarDashboardScreen
 import com.tanusha.topoff.ui.home.HomeScreen
 import com.tanusha.topoff.ui.home.HomeViewModel
 import com.tanusha.topoff.ui.home.CarState
@@ -30,8 +32,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         FillUpNotifier.createChannel(this)
         handleIncoming(intent)
+        // Android Automotive OS (a car's built-in screen) reports this feature; phones don't.
+        val isCar = packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
         setContent {
-            TopoffTheme { TopOffApp(viewModel) }
+            TopoffTheme { if (isCar) CarApp(viewModel) else TopOffApp(viewModel) }
         }
     }
 
@@ -55,6 +59,27 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen { Home, Add, Settings }
+
+/** In the car there's only one screen: the dashboard. No typing form, no settings. */
+@Composable
+private fun CarApp(viewModel: HomeViewModel) {
+    val fillUps by viewModel.fillUps.collectAsStateWithLifecycle()
+    val car by viewModel.car.collectAsStateWithLifecycle()
+    val priceRequest by viewModel.priceRequest.collectAsStateWithLifecycle()
+    val askNotifications by viewModel.askNotifications.collectAsStateWithLifecycle()
+    CarDashboardScreen(
+        fillUps = fillUps,
+        carState = car,
+        onConnectCar = { viewModel.connectCar() },
+        onSyncCar = { viewModel.syncNow() },
+        onSetPrice = { f, p -> viewModel.setPrice(f, p) },
+        onLoadSample = { viewModel.loadSampleData() },
+        priceRequestId = priceRequest,
+        onPriceRequestHandled = { viewModel.priceRequestHandled() },
+        askNotifications = askNotifications,
+        onNotificationsAsked = { viewModel.notificationsAsked() }
+    )
+}
 
 @Composable
 private fun TopOffApp(viewModel: HomeViewModel) {
