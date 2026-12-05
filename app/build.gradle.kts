@@ -8,6 +8,12 @@ val smartcarClientId: String = localProps.getProperty("SMARTCAR_CLIENT_ID", "")
 val smartcarClientSecret: String = localProps.getProperty("SMARTCAR_CLIENT_SECRET", "")
 val smartcarApplicationId: String = localProps.getProperty("SMARTCAR_APPLICATION_ID", "")
 
+// Release signing: passwords live in keystore.properties (git-ignored), never in this file.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -25,7 +31,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -36,11 +42,25 @@ android {
         manifestPlaceholders["smartcarScheme"] = "sc$smartcarApplicationId"
     }
 
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Signed with the upload key when keystore.properties exists (unsigned otherwise, e.g. on a fresh clone).
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Shrink and optimize the whole app. (Optimizing only androidx/kotlin via packageScope
+            // made a Kotlin class unreachable and crashed the release build on start.)
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }

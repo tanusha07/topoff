@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release signing: secrets stay on this computer only
+keystore.properties
+*.jks
+*.keystore

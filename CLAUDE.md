@@ -35,7 +35,7 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 2. ✅ Insights + charts (weekly/monthly spend, MPG trend, swipe-to-delete)
 3. 🟡 Automatic tracking — 3a connect + manual "Sync now" ✅; 3b background sync (WorkManager, 15 min) + fill-up notification + settings screen ✅. Still open: backend for the token call, real station names via Places, encrypt tokens
 4. ✅ Android Automotive OS dashboard (emulator `TopOff_Car`)
-5. Play Store (closed test, 12 testers), README polish, LinkedIn posts
+5. 🟡 Play Store — prep ✅ (adaptive + themed icon, 1.0.0, signed AAB, `docs/PRIVACY.md`, `docs/play-listing.md`, demo video `docs/media/topoff-demo.mp4`). Still open: token backend (blocks upload), 512px store icon, Play-sized screenshots, closed test (12 testers × 14 days), LinkedIn posts
 6. Two documents: professional (interview) + plain-words explainer
 
 ## Car emulator (AAOS)
@@ -43,6 +43,12 @@ data/analyst job interviews; also headed to the Play Store. Explain changes in p
 - `cmdline-tools/latest` is installed. `sdkmanager` now forwards to the `android` CLI; use `android.exe --no-metrics sdk install "system-images/..."` (slashes; `;` breaks through `.bat` files).
 - The car has two displays, so screenshots need one: `adb -s emulator-5556 exec-out screencap -p -d <id>` (ids from `dumpsys SurfaceFlinger --display-id`; main screen is `EMU_display_0`).
 - Screenshots live in `docs/screenshots/` (README uses them).
+
+## Release & media
+- Icon: `drawable/ic_launcher_background.xml` (navy), `ic_launcher_foreground.xml` (amber drop + nozzle, scaled 0.82 to stay in the safe zone), `ic_launcher_monochrome.xml` (themed icon). No PNG mipmaps.
+- Signing: upload key at `C:\Users\stanu\topoff-upload.jks`, passwords in git-ignored `keystore.properties` (project root). Never commit or print either. `.\gradlew.bat bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
+- Release uses `optimization { enable = true }`. Don't add `packageScope`: it made the release crash at startup (IllegalAccessError in kotlin.collections).
+- Demo video: `adb shell screenrecord` on the phone emulator works, but the browser can't seek through it while its pane is hidden; check frames by decoding (WebCodecs) or by frame sizes. Git Bash needs `MSYS_NO_PATHCONV=1` for `/sdcard/...` paths. Give the app ~5 s to start before scripted swipes.
 
 ## Build & run
 Open in Android Studio, Sync, Run on the "Medium Phone API 37" emulator. From a shell:

@@ -22,6 +22,13 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 |---|---|
 | <img src="docs/screenshots/phone-home.png" width="260" alt="TopOff home screen on a phone"> | <img src="docs/screenshots/car-dashboard.png" width="520" alt="TopOff dashboard on a car screen"> |
 
+🎬 **Demo video (24 s):** [docs/media/topoff-demo.mp4](docs/media/topoff-demo.mp4): open the app, the gauge counts up, scroll, switch Weekly/Monthly, tap Sync now.
+
+## Download
+📱 **Google Play:** coming soon (closed test first). The link will go here.
+
+Privacy policy: [docs/PRIVACY.md](docs/PRIVACY.md)
+
 ## Tech
 - Kotlin · Jetpack Compose · Material 3
 - Room (SQLite) for local storage
@@ -35,7 +42,7 @@ Weekly and monthly charts, small playful animations, and a clear overall report.
 - ✅ Phase 2 — cost per mile, MPG trend, weekly/monthly spending charts, cheapest station & day
 - 🟡 Phase 3 — connected-car sync via Smartcar (simulated mode): connect, read fuel/odometer/location, auto-detect fill-ups, background check every 15 min with a "Fill-up detected — tap to set the price" notification, settings (tank size, sync on/off, disconnect). Next: a small backend for Smartcar tokens and real station names
 - ✅ Phase 4 — Android Automotive OS dashboard: big cost-per-mile gauge, car status, stat tiles and monthly spending; only Sync now and Set price (no typing in the car)
-- ⏳ Phase 5 — Play Store release
+- 🟡 Phase 5 — Play Store release: app icon (with themed icon), version 1.0.0, signed release bundle, privacy policy and store listing ready. Next: move the Smartcar token call to a backend, then a closed test
 
 ## Run it yourself
 1. Clone, open in Android Studio.
