@@ -37,6 +37,11 @@ class TokenStore(context: Context) {
         get() = prefs.getLong("lastSync", 0L)
         set(v) = prefs.edit { putLong("lastSync", v) }
 
+    /** One-time code we put in the Connect link; the redirect must bring it back. Survives the app being killed while the browser is open. */
+    var pendingState: String?
+        get() = prefs.getString("pendingState", null)
+        set(v) = prefs.edit { putString("pendingState", v) }
+
     val isConnected: Boolean get() = userId != null
 
     fun clear() = prefs.edit { clear() }

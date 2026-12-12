@@ -49,7 +49,10 @@ class MainActivity : ComponentActivity() {
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
         val data = intent.data
-        if (data != null && data.host == "exchange") viewModel.handleRedirect(data)
+        if (data != null && data.host == "exchange") {
+            intent.data = null   // handle the link once; a rotation re-delivers the same intent
+            viewModel.handleRedirect(data)
+        }
         val fillUpId = intent.getLongExtra(FillUpNotifier.EXTRA_FILL_UP_ID, -1L)
         if (fillUpId > 0) {
             viewModel.requestPrice(fillUpId)

@@ -39,7 +39,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val smartcar = SmartcarClient(tokens)
     private val settings = SettingsStore(app)
     private val sync = SyncUseCase(app)
-    private var pendingState: String? = null
 
     val fillUps: StateFlow<List<FillUp>> = repository.fillUps
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -94,7 +93,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens Smartcar's login page in the browser. The browser sends the user back via the sc…://exchange link. */
     fun connectCar() {
-        val state = UUID.randomUUID().toString().also { pendingState = it }
+        val state = UUID.randomUUID().toString().also { tokens.pendingState = it }
         _car.value = CarState.Connecting
         val intent = Intent(Intent.ACTION_VIEW, SmartcarClient.connectUrl(state)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         getApplication<Application>().startActivity(intent)
@@ -108,6 +107,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _car.value = CarState.Error(uri.getQueryParameter("error_description") ?: error ?: "Connection cancelled")
             return
         }
+        // Only accept a redirect that answers a Connect link we opened ourselves.
+        val expected = tokens.pendingState
+        if (expected == null || uri.getQueryParameter("state") != expected) {
+            _car.value = CarState.Error("Connection could not be verified. Please try connecting again.")
+            return
+        }
+        tokens.pendingState = null
         smartcar.completeConnect(userId)
         tokens.lastFuelPercent = -1f
         _car.value = CarState.Connected(null, true, null)
