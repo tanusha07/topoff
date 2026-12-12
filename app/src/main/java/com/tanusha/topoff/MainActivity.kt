@@ -11,7 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanusha.topoff.data.smartcar.FillUpNotifier
@@ -92,7 +92,7 @@ private fun TopOffApp(viewModel: HomeViewModel) {
     val askNotifications by viewModel.askNotifications.collectAsStateWithLifecycle()
     val tankGallons by viewModel.tankGallons.collectAsStateWithLifecycle()
     val autoSync by viewModel.autoSync.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.Home) }
+    var screen by rememberSaveable { mutableStateOf(Screen.Home) }
 
     when (screen) {
         Screen.Home -> HomeScreen(

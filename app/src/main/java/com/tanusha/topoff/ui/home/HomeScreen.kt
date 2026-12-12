@@ -92,15 +92,17 @@ fun HomeScreen(
     onSettingsClick: () -> Unit = {}
 ) {
     val insights = remember(fillUps) { InsightsCalculator.from(fillUps) }
-    var pricing by remember { mutableStateOf<FillUp?>(null) }
+    // Keep only the id so the open dialog survives rotation; the fill-up itself is looked up from the list.
+    var pricingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pricing = pricingId?.let { id -> fillUps.firstOrNull { it.id == id } }
     // Came from a notification tap: open the price dialog once that fill-up has loaded from the database.
     LaunchedEffect(priceRequestId, fillUps) {
         val target = priceRequestId?.let { id -> fillUps.firstOrNull { it.id == id } } ?: return@LaunchedEffect
-        if (target.needsPrice) pricing = target
+        if (target.needsPrice) pricingId = target.id
         onPriceRequestHandled()
     }
     pricing?.let { f ->
-        PriceDialog(fillUp = f, onDismiss = { pricing = null }, onConfirm = { onSetPrice(f, it); pricing = null })
+        PriceDialog(fillUp = f, onDismiss = { pricingId = null }, onConfirm = { onSetPrice(f, it); pricingId = null })
     }
 
     Scaffold(
@@ -139,7 +141,7 @@ fun HomeScreen(
             item { SectionTitle("Recent fill-ups") }
             items(fillUps.sortedByDescending { it.odometerMiles }, key = { it.id }) { fillUp ->
                 SwipeToDeleteRow(onDelete = { onDelete(fillUp) }) {
-                    FillUpRow(fillUp, onClick = { if (fillUp.needsPrice) pricing = fillUp })
+                    FillUpRow(fillUp, onClick = { if (fillUp.needsPrice) pricingId = fillUp.id })
                 }
             }
             item {
@@ -437,8 +439,9 @@ private fun FillUpRow(fillUp: FillUp, onClick: () -> Unit = {}) {
 /** The single tap we can't remove: the price per gallon the car can't know. */
 @Composable
 internal fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    val value = text.toDoubleOrNull()
+    var text by rememberSaveable { mutableStateOf("") }
+    val value = com.tanusha.topoff.ui.add.FillUpInput.price(text)
+    val error = com.tanusha.topoff.ui.add.FillUpInput.priceError(text)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Price per gallon") },
@@ -450,12 +453,14 @@ internal fun PriceDialog(fillUp: FillUp, onDismiss: () -> Unit, onConfirm: (Doub
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("$ per gallon") },
+                    isError = error != null,
+                    supportingText = { error?.let { Text(it) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { value?.let(onConfirm) }, enabled = value != null && value > 0) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { value?.let(onConfirm) }, enabled = value != null) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

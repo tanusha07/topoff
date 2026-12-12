@@ -25,7 +25,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -44,17 +44,17 @@ fun AddFillUpScreen(
     onSave: (station: String, gallons: Double, pricePerGallon: Double, odometer: Int) -> Unit,
     onBack: () -> Unit
 ) {
-    var station by remember { mutableStateOf("") }
-    var gallons by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var odometer by remember { mutableStateOf("") }
+    var station by rememberSaveable { mutableStateOf("") }
+    var gallons by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var odometer by rememberSaveable { mutableStateOf("") }
 
-    val gallonsValue = gallons.toDoubleOrNull()
-    val priceValue = price.toDoubleOrNull()
-    val odometerValue = odometer.toIntOrNull()
+    val gallonsValue = FillUpInput.gallons(gallons)
+    val priceValue = FillUpInput.price(price)
+    val odometerValue = FillUpInput.odometer(odometer)
     val odometerTooLow = odometerValue != null && lastOdometer != null && odometerValue <= lastOdometer
-    val canSave = station.isNotBlank() && gallonsValue != null && gallonsValue > 0 &&
-        priceValue != null && priceValue > 0 && odometerValue != null && !odometerTooLow
+    val canSave = station.isNotBlank() && gallonsValue != null &&
+        priceValue != null && odometerValue != null && !odometerTooLow
 
     val total = if (gallonsValue != null && priceValue != null)
         String.format(Locale.US, "$%.2f", gallonsValue * priceValue) else "—"
@@ -95,6 +95,8 @@ fun AddFillUpScreen(
                 value = gallons,
                 onValueChange = { gallons = it },
                 label = { Text("Gallons") },
+                isError = FillUpInput.gallonsError(gallons) != null,
+                supportingText = { FillUpInput.gallonsError(gallons)?.let { Text(it) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
@@ -103,6 +105,8 @@ fun AddFillUpScreen(
                 value = price,
                 onValueChange = { price = it },
                 label = { Text("Price per gallon ($)") },
+                isError = FillUpInput.priceError(price) != null,
+                supportingText = { FillUpInput.priceError(price)?.let { Text(it) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
@@ -113,11 +117,12 @@ fun AddFillUpScreen(
                 label = { Text("Odometer (miles)") },
                 supportingText = {
                     when {
+                        FillUpInput.odometerError(odometer) != null -> Text(FillUpInput.odometerError(odometer)!!)
                         odometerTooLow -> Text("Must be higher than your last fill-up ($lastOdometer)")
                         lastOdometer != null -> Text("Last fill-up: $lastOdometer mi")
                     }
                 },
-                isError = odometerTooLow,
+                isError = odometerTooLow || FillUpInput.odometerError(odometer) != null,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
