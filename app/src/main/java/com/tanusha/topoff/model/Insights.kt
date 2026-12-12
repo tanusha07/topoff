@@ -45,14 +45,24 @@ object InsightsCalculator {
             )
         }
 
-        // Miles driven between the first and last fill-up.
-        val miles = sorted.last().odometerMiles - sorted.first().odometerMiles
+        val totalMiles = sorted.last().odometerMiles - sorted.first().odometerMiles
 
-        // The fuel that covered `miles` is everything except the LAST fill-up
-        // (that tank is still in the car).
-        val fuelUsed = sorted.dropLast(1)
-        val gallonsUsed = fuelUsed.sumOf { it.gallons }
-        val dollarsUsed = fuelUsed.sumOf { it.totalCost }   // price-less fill-ups count as $0 until priced
+        // MPG is only trustworthy between FULL tanks: a partial fill hides how much fuel
+        // was really burned. So measure from the first full tank to the last full tank,
+        // counting every fill-up in between (partial ones included).
+        // With fewer than two full tanks, fall back to the whole range (all but the last fill-up).
+        val fullIdx = sorted.indices.filter { sorted[it].isFullTank }
+        val span: List<FillUp>
+        val miles: Int
+        if (fullIdx.size >= 2) {
+            span = sorted.subList(fullIdx.first() + 1, fullIdx.last() + 1)
+            miles = sorted[fullIdx.last()].odometerMiles - sorted[fullIdx.first()].odometerMiles
+        } else {
+            span = sorted.dropLast(1)
+            miles = totalMiles
+        }
+        val gallonsUsed = span.sumOf { it.gallons }
+        val dollarsUsed = span.sumOf { it.totalCost }   // price-less fill-ups count as $0 until priced
 
         val priced = fillUps.filter { !it.needsPrice }
         val cheapestStation = priced
@@ -73,7 +83,7 @@ object InsightsCalculator {
             cheapestStationPrice = cheapestStation?.value,
             cheapestDay = cheapestDay?.key?.displayName(),
             cheapestDayPrice = cheapestDay?.value,
-            totalMiles = miles,
+            totalMiles = totalMiles,
             totalSpent = totalSpent,
             weeklySpend = weeklySpend(fillUps),
             monthlySpend = monthlySpend(fillUps),
@@ -109,12 +119,27 @@ object InsightsCalculator {
         }
     }
 
-    /** MPG between each consecutive pair of fill-ups. Needs at least 2. */
-    private fun mpgTrend(sorted: List<FillUp>): List<MpgPoint> =
-        sorted.zipWithNext { prev, next ->
-            val miles = next.odometerMiles - prev.odometerMiles
-            MpgPoint(next.date, if (prev.gallons > 0) miles / prev.gallons else 0.0)
+    /**
+     * MPG between consecutive full tanks (gallons of every fill-up in between are added up).
+     * With fewer than two full tanks, falls back to each consecutive pair of fill-ups.
+     * Points with no gallons or no distance are skipped instead of drawn as 0 MPG.
+     */
+    private fun mpgTrend(sorted: List<FillUp>): List<MpgPoint> {
+        val fullIdx = sorted.indices.filter { sorted[it].isFullTank }
+        val points = if (fullIdx.size >= 2) {
+            fullIdx.zipWithNext { a, b ->
+                val gallons = sorted.subList(a + 1, b + 1).sumOf { it.gallons }
+                MpgPoint(sorted[b].date, ratio(sorted[b].odometerMiles - sorted[a].odometerMiles, gallons))
+            }
+        } else {
+            sorted.zipWithNext { prev, next ->
+                MpgPoint(next.date, ratio(next.odometerMiles - prev.odometerMiles, prev.gallons))
+            }
         }
+        return points.filter { it.mpg > 0.0 }
+    }
+
+    private fun ratio(miles: Int, gallons: Double) = if (miles > 0 && gallons > 0) miles / gallons else 0.0
 
     private fun DayOfWeek.displayName() = getDisplayName(TextStyle.FULL, Locale.US)
 }
