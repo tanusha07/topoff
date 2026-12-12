@@ -17,38 +17,71 @@ class FillUpDetector(
     private val settings: SettingsStore
 ) {
 
-    companion object { const val JUMP_THRESHOLD = 15f }
+    companion object {
+        const val JUMP_THRESHOLD = 15f
+
+        /** What a new fuel reading means compared with the last one. No I/O, so it is easy to test. */
+        fun judge(previousFuel: Float, currentFuel: Float?): Judgement = when {
+            currentFuel == null || currentFuel.isNaN() -> Judgement.NoReading
+            previousFuel < 0f -> Judgement.FirstReading
+            currentFuel - previousFuel >= JUMP_THRESHOLD -> Judgement.Jump
+            else -> Judgement.NoChange
+        }
+
+        /** Builds the auto-detected fill-up. The price is unknown: the user taps it in later. */
+        fun buildFillUp(
+            previousFuel: Float, currentFuel: Float, tankGallons: Float,
+            station: String, odometerMiles: Int, date: LocalDate = LocalDate.now()
+        ): FillUp {
+            val gallons = (currentFuel - previousFuel) / 100f * tankGallons
+            return FillUp(
+                id = 0,
+                date = date,
+                station = station,
+                gallons = String.format(Locale.US, "%.1f", gallons).toDouble(),
+                pricePerGallon = 0.0,
+                odometerMiles = odometerMiles,
+                isFullTank = currentFuel >= 90f
+            )
+        }
+    }
+
+    enum class Judgement { NoReading, FirstReading, Jump, NoChange }
 
     sealed class Result {
         data class Detected(val fillUp: FillUp) : Result()
         object NoChange : Result()
         object FirstReading : Result()
+        /** The car sent no fuel level this time. Nothing is saved, and the old baseline stays. */
+        object NoReading : Result()
     }
 
+    /**
+     * Looks at the car's reading but does NOT remember it yet. The caller saves the fill-up first
+     * and then calls [commit], so a failed save can never move the baseline past a real fill-up.
+     */
     fun check(status: VehicleStatus): Result {
         val previousFuel = tokens.lastFuelPercent
-        val result = when {
-            previousFuel < 0f -> Result.FirstReading
-            status.fuelPercent - previousFuel >= JUMP_THRESHOLD -> Result.Detected(buildFillUp(status, previousFuel))
-            else -> Result.NoChange
+        val fuel = status.fuelPercent
+        return when (judge(previousFuel, fuel)) {
+            Judgement.NoReading -> Result.NoReading
+            Judgement.FirstReading -> Result.FirstReading
+            Judgement.NoChange -> Result.NoChange
+            Judgement.Jump -> Result.Detected(
+                buildFillUp(
+                    previousFuel, fuel!!, settings.tankGallons,
+                    stationName(status.latitude, status.longitude), status.odometerMiles
+                )
+            )
         }
-        tokens.lastFuelPercent = status.fuelPercent
-        tokens.lastOdometerMiles = status.odometerMiles
-        tokens.lastSyncMillis = System.currentTimeMillis()
-        return result
     }
 
-    private fun buildFillUp(status: VehicleStatus, previousFuel: Float): FillUp {
-        val gallons = (status.fuelPercent - previousFuel) / 100f * settings.tankGallons
-        return FillUp(
-            id = 0,
-            date = LocalDate.now(),
-            station = stationName(status.latitude, status.longitude),
-            gallons = String.format(Locale.US, "%.1f", gallons).toDouble(),
-            pricePerGallon = 0.0,          // unknown — the one thing the user taps in
-            odometerMiles = status.odometerMiles,
-            isFullTank = status.fuelPercent >= 90f
-        )
+    /** Remembers this reading as the new baseline. */
+    fun commit(status: VehicleStatus) {
+        val fuel = status.fuelPercent ?: return
+        tokens.lastFuelPercent = fuel
+        tokens.lastOdometerMiles = status.odometerMiles
+        tokens.lastSyncMillis = System.currentTimeMillis()
     }
 
     /** Turns GPS into a readable place. Real station names come later via a Places API. */

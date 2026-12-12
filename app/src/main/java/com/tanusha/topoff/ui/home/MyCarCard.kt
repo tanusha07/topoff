@@ -115,10 +115,10 @@ private fun ConnectedBody(state: CarState.Connected, onSync: () -> Unit, onDisco
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(10.dp))
-        FuelBar(percent = s.fuelPercent)
+        FuelBar(percent = s.fuelPercent ?: 0f)
         Spacer(Modifier.height(6.dp))
         Text(
-            String.format(Locale.US, "%.0f%% tank · %,d mi on the odometer%s", s.fuelPercent, s.odometerMiles,
+            String.format(Locale.US, "%s · %,d mi on the odometer%s", s.fuelPercent?.let { String.format(Locale.US, "%.0f%% tank", it) } ?: "No fuel reading", s.odometerMiles,
                 s.rangeMiles?.let { String.format(Locale.US, " · ~%.0f mi range", it) } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -128,6 +128,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         "Fill-up detected: ~${outcome.fillUp.gallons} gal at ${outcome.fillUp.station}. Tap it to set the price."
                     is SyncUseCase.Outcome.FirstReading -> "Connected. Baseline saved; next fill-up will be detected."
                     is SyncUseCase.Outcome.NoChange -> null
+                    is SyncUseCase.Outcome.NoReading -> "The car didn't report a fuel level this time."
                 }
                 _car.value = CarState.Connected(outcome.status, syncing = false, message = message)
             } catch (e: Exception) {

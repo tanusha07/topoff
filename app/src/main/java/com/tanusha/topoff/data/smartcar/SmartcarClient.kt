@@ -14,7 +14,7 @@ data class VehicleStatus(
     val make: String,
     val model: String,
     val year: Int,
-    val fuelPercent: Float,      // 0..100
+    val fuelPercent: Float?,     // 0..100, null when the car sent no fuel level
     val rangeMiles: Double?,
     val odometerMiles: Int,
     val latitude: Double?,
@@ -116,7 +116,7 @@ class SmartcarClient(private val tokens: TokenStore) {
             make = attrs?.optString("make") ?: "",
             model = attrs?.optString("model") ?: "",
             year = attrs?.optInt("year") ?: 0,
-            fuelPercent = fuel?.optDouble("value", 0.0)?.toFloat() ?: 0f,
+            fuelPercent = fuel?.takeIf { it.has("value") && !it.isNull("value") }?.optDouble("value")?.toFloat(),
             rangeMiles = range?.let { toMiles(it) },
             odometerMiles = toMiles(odo).toInt(),
             latitude = loc?.optDouble("latitude"),

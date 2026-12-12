@@ -23,6 +23,8 @@ class SyncUseCase(context: Context) {
         data class FillUpSaved(override val status: VehicleStatus, val fillUp: FillUp) : Outcome()
         data class FirstReading(override val status: VehicleStatus) : Outcome()
         data class NoChange(override val status: VehicleStatus) : Outcome()
+        /** The car sent no fuel level; nothing was saved and the baseline is unchanged. */
+        data class NoReading(override val status: VehicleStatus) : Outcome()
     }
 
     private val app = context.applicationContext
@@ -37,10 +39,12 @@ class SyncUseCase(context: Context) {
         when (val r = detector.check(status)) {
             is FillUpDetector.Result.Detected -> {
                 val id = repository.add(r.fillUp)
+                detector.commit(status)      // only after the save worked
                 Outcome.FillUpSaved(status, r.fillUp.copy(id = id))
             }
-            FillUpDetector.Result.FirstReading -> Outcome.FirstReading(status)
-            FillUpDetector.Result.NoChange -> Outcome.NoChange(status)
+            FillUpDetector.Result.FirstReading -> { detector.commit(status); Outcome.FirstReading(status) }
+            FillUpDetector.Result.NoChange -> { detector.commit(status); Outcome.NoChange(status) }
+            FillUpDetector.Result.NoReading -> Outcome.NoReading(status)
         }
     } }
 
