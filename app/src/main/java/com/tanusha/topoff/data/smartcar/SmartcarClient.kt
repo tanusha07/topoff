@@ -34,6 +34,8 @@ class SmartcarClient(private val tokens: TokenStore) {
         const val CLIENT_ID = BuildConfig.SMARTCAR_CLIENT_ID
         private const val CLIENT_SECRET = BuildConfig.SMARTCAR_CLIENT_SECRET
         val REDIRECT_URI = "sc$APPLICATION_ID://exchange"
+        /** A stalled request must not hold the sync lock forever. */
+        private const val TIMEOUT_MS = 15_000
         private const val SCOPE = "read_vehicle_info read_fuel read_odometer read_location"
 
         /** "simulated" = Smartcar's fake cars (what we use for now). "live" = real cars. */
@@ -68,6 +70,8 @@ class SmartcarClient(private val tokens: TokenStore) {
         if (cached != null && System.currentTimeMillis() < tokens.expiresAtMillis - 60_000) return@withContext cached
         val conn = (URL("https://iam.smartcar.com/oauth2/token").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
             doOutput = true
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
@@ -136,6 +140,8 @@ class SmartcarClient(private val tokens: TokenStore) {
     private fun get(path: String, token: String, userId: String): JSONObject {
         val conn = (URL("https://vehicle.api.smartcar.com/v3$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("sc-user-id", userId)   // which connected user's cars
             setRequestProperty("Accept", "application/json")
